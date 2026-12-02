@@ -1,5 +1,13 @@
 # 更新日志
 
+## 26.12.02.01 - 2026-12-02
+
+- 新增 - GitHub / Gitee 手动发版流水线（打包 zip 并上传 Release）
+- 新增 - `upgrade/sql/20261130_strict_mode_defaults.sql`（严格模式 NOT NULL 默认值，避免 1364）
+- 优化 - 分站开通默认文章写入补齐字段；卡密补货写入 `update_time`
+- 优化 - 后台 CSRF 抽成公共片段，MQ 等页统一引入
+- 优化 - 安装脚本 / `data/fxfk.sql` 与严格模式默认对齐
+
 ## 26.11.03.06 - 2026-11-03
 
 - 新增 - 伯乐发卡高级版 ThinkPHP5 源码初始化（GitHub / Gitee 双源）

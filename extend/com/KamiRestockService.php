@@ -75,6 +75,7 @@ class KamiRestockService
                 'addqudao' => (string)$addqudao,
                 'userip' => $userip,
                 'create_time' => $now,
+                'update_time' => $now,
                 'goodid' => $goodid,
                 'addnum' => $num,
                 'failnum' => 0,
@@ -88,13 +89,14 @@ class KamiRestockService
             $success = 0;
             foreach ($rows as $r) {
                 $n = Db::execute(
-                    'INSERT IGNORE INTO think_mail (musernm,mpasswd,mpid,addid,create_time) VALUES (:musernm,:mpasswd,:mpid,:addid,:create_time)',
+                    'INSERT IGNORE INTO think_mail (musernm,mpasswd,mpid,addid,create_time,update_time) VALUES (:musernm,:mpasswd,:mpid,:addid,:create_time,:update_time)',
                     [
                         'musernm' => $r['musernm'],
                         'mpasswd' => $r['mpasswd'],
                         'mpid' => $r['mpid'],
                         'addid' => $biaoshiId,
                         'create_time' => $r['create_time'],
+                        'update_time' => 0,
                     ]
                 );
                 if ($n === false) {
@@ -108,6 +110,7 @@ class KamiRestockService
                 'successnum' => $success,
                 'failnum' => $existnum,
                 'existnum' => $existnum,
+                'update_time' => time(),
             ]);
             if ($resultLog === false) {
                 Db::rollback();

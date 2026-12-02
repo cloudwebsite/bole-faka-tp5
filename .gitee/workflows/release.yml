@@ -1,0 +1,67 @@
+# Gitee Go：打包 zip → Gitee Release（与 .github/workflows/release.yml 对齐）
+# 官方插件说明：https://help.gitee.com/enterprise/pipeline/plugin/gitee-release
+# 博客示例：https://blog.gitee.com/2026/01/23/gitee-go-release-plugin-auto-deploy-artifact/
+#
+# 用法：仓库 → 流水线 → 新建/编辑 → 代码视图，粘贴本文件内容（或按阶段对照配置）。
+# 触发：仅手动（不配 push/tag）；流水线页点「运行流水线」。
+# 版本：读根目录 version，生成 tag v<version>；产物含 dist/bole-faka-tp5-release.zip
+#
+# 说明：
+# - 复用 .github/scripts/pack_release.py / prepare_release_meta.py
+# - tagName / releaseName 由 prepare 写入 GITEE_PARAMS（RELEASE_TAG / RELEASE_NAME）
+# - allowUpdate=true：同 tag 可覆盖，行为接近 GitHub 侧先删后建
+# - 已同步到 Gitee 网页流水线时，请在「触发事件」里关掉 Push/Tag 自动触发
+
+# 不写 triggers.push → 只靠手工运行
+triggers: {}
+
+stages:
+  - name: stage-pack
+    displayName: 打包
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: build@python
+        name: pack_python
+        displayName: Python 打包
+        pythonVersion: "3.12"
+        commands:
+          - python --version
+          - python .github/scripts/pack_release.py --repo . --out dist --alias
+          - python .github/scripts/prepare_release_meta.py --repo . --out dist --gitee-params
+          - ls -lh dist
+        artifacts:
+          - name: BOLE_RELEASE
+            path:
+              - dist/bole-faka-tp5-release.zip
+              - dist/release-notes.md
+              - dist/VERSION
+              - dist/TAG
+        notify: []
+        strategy:
+          retry: "0"
+
+  - name: stage-release
+    displayName: 发版
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: release@gitee
+        name: release_gitee
+        displayName: Gitee Release
+        # 由上一阶段 prepare_release_meta.py 写入 GITEE_PARAMS
+        releaseName: ${RELEASE_NAME}
+        description: dist/release-notes.md
+        tagName: ${RELEASE_TAG}
+        upstreamArtifact:
+          - BOLE_RELEASE
+        assertFiles:
+          - dist/bole-faka-tp5-release.zip
+        prerelease: false
+        # 正式发版若禁止覆盖可改为 false
+        allowUpdate: true
+        notify: []
+        strategy:
+          retry: "0"

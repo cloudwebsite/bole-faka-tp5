@@ -1,5 +1,12 @@
+-- ------------------------------------------------------------
+-- 伯乐发卡安装库结构（fxfk.sql）
+-- 兼容：MySQL 5.5.3+ ~ 8.x / MariaDB 10.x（含 10.6.28）
+-- 注意：utf8mb4 索引按 767 字节上限控制（InnoDB Compact / MyISAM）
+-- ------------------------------------------------------------
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+-- 导入期放宽模式；跑完由会话结束或运维自行恢复
+SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
 
 -- ----------------------------
 -- Table structure for think_ad
@@ -23,8 +30,8 @@ CREATE TABLE `think_ad`  (
 -- ----------------------------
 -- Records of think_ad
 -- ----------------------------
-INSERT INTO `think_ad` VALUES (4, 'pc1', '23', 'http://www.baidu.com', 1, '20190419/fa7b49cbf6d39b1b228487f5f8d26ec2.jpg', '0000-00-00', '0000-00-00', 1, 0, 100);
-INSERT INTO `think_ad` VALUES (7, 'wap1', '24', 'http://www.baidu.com', 1, '20190419/fa7b49cbf6d39b1b228487f5f8d26ec2.jpg', '0000-00-00', '0000-00-00', 1, 0, 100);
+INSERT INTO `think_ad` VALUES (4, 'pc1', '23', 'http://www.baidu.com', 1, '20190419/fa7b49cbf6d39b1b228487f5f8d26ec2.jpg', NULL, NULL, 1, 0, 100);
+INSERT INTO `think_ad` VALUES (7, 'wap1', '24', 'http://www.baidu.com', 1, '20190419/fa7b49cbf6d39b1b228487f5f8d26ec2.jpg', NULL, NULL, 1, 0, 100);
 
 -- ----------------------------
 -- Table structure for think_ad_position
@@ -51,7 +58,8 @@ INSERT INTO `think_ad_position` VALUES (26, '积分商城PC-banner', '50', 15465
 INSERT INTO `think_ad_position` VALUES (27, '积分商城WAP-banner', '50', 1546506381, 1546506381, 0);
 
 -- ----------------------------
--- Table structure for DROP TABLE IF EXISTS `think_addmaillog`;
+-- Table structure for think_addmaillog
+-- ----------------------------
 DROP TABLE IF EXISTS `think_addmaillog`;
 CREATE TABLE `think_addmaillog`  (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -64,7 +72,7 @@ CREATE TABLE `think_addmaillog`  (
   `goodid` int(11) NOT NULL DEFAULT 0 COMMENT '商品ID',
   `addqudao` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '添加渠道',
   `create_time` int(11) NOT NULL DEFAULT 0,
-  `update_time` int(11) NOT NULL,
+  `update_time` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `addbiaoshi`(`addbiaoshi`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
@@ -133,9 +141,9 @@ CREATE TABLE `think_article`  (
   `type` int(1) NOT NULL DEFAULT 1 COMMENT '文章类型',
   `is_tui` int(1) NULL DEFAULT 0 COMMENT '是否推荐',
   `from` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '来源',
-  `writer` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '作者',
-  `ip` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `create_time` int(11) NOT NULL COMMENT '创建时间',
+  `writer` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '作者',
+  `ip` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '创建时间',
   `update_time` int(11) NULL DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `a_title`(`title`) USING BTREE
@@ -184,7 +192,7 @@ CREATE TABLE `think_attach`  (
   `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '创建时间',
   `update_time` int(11) NOT NULL DEFAULT 0 COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = COMPACT;
+) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
 -- Records of think_attach
@@ -455,7 +463,7 @@ CREATE TABLE `think_child_ad`  (
 DROP TABLE IF EXISTS `think_child_article`;
 CREATE TABLE `think_child_article`  (
   `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '文章逻辑ID',
-  `memberid` int(11) NOT NULL,
+  `memberid` int(11) NOT NULL DEFAULT 0,
   `title` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '文章标题',
   `cate_id` int(11) NOT NULL DEFAULT 1 COMMENT '文章类别',
   `photo` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '文章图片',
@@ -467,9 +475,9 @@ CREATE TABLE `think_child_article`  (
   `type` int(1) NOT NULL DEFAULT 1 COMMENT '文章类型',
   `is_tui` int(1) NULL DEFAULT 0 COMMENT '是否推荐',
   `from` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '来源',
-  `writer` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '作者',
-  `ip` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `create_time` int(11) NOT NULL COMMENT '创建时间',
+  `writer` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '作者',
+  `ip` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '创建时间',
   `update_time` int(11) NULL DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `a_title`(`title`) USING BTREE
@@ -798,9 +806,9 @@ DROP TABLE IF EXISTS `think_info`;
 CREATE TABLE `think_info`  (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `mcard` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '卡号',
-  `morder` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `morder` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '',
   `mamount` decimal(11, 2) NOT NULL DEFAULT 0.00 COMMENT '余额',
-  `buynum` int(11) NOT NULL,
+  `buynum` int(11) NOT NULL DEFAULT 0,
   `mflid` int(11) NOT NULL DEFAULT 0 COMMENT '分类id',
   `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '添加时间',
   `statustext` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '状态信息',
@@ -840,7 +848,7 @@ CREATE TABLE `think_info_history`  (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `goodname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `price` decimal(10, 2) NOT NULL DEFAULT 0.00,
-  `money` decimal(10, 2) NOT NULL,
+  `money` decimal(10, 2) NOT NULL DEFAULT 0.00,
   `buynum` int(11) NOT NULL DEFAULT 0,
   `goodtype` int(11) NOT NULL DEFAULT 0,
   `mobile` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
@@ -931,7 +939,7 @@ CREATE TABLE `think_integralmall_order`  (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `orderno` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '卡号',
   `money` decimal(11, 2) NOT NULL DEFAULT 0.00 COMMENT '余额',
-  `buynum` int(11) NOT NULL,
+  `buynum` int(11) NOT NULL DEFAULT 0,
   `mflid` int(11) NOT NULL DEFAULT 0 COMMENT '分类id',
   `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '添加时间',
   `statustext` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '状态信息',
@@ -1028,7 +1036,7 @@ CREATE TABLE `think_member`  (
   `alipayno` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `mobile` varchar(11) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '认证的手机号码',
   `create_time` int(11) NOT NULL DEFAULT 0 COMMENT '注册时间',
-  `update_time` int(11) NOT NULL COMMENT '最后一次登录',
+  `update_time` int(11) NOT NULL DEFAULT 0 COMMENT '最后一次登录',
   `login_num` varchar(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '0' COMMENT '登录次数',
   `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1正常  0 禁用',
   `mobileauth` int(11) NOT NULL DEFAULT 0 COMMENT '0 未认证\r\n1 已认证',
@@ -1140,9 +1148,9 @@ CREATE TABLE `think_member_money_log`  (
   `memberid` int(11) NOT NULL DEFAULT 0,
   `type` int(11) NOT NULL DEFAULT 0 COMMENT '0 增加\r\n1 减少',
   `money` decimal(10, 2) NOT NULL DEFAULT 0.00,
-  `ip` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `make` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `create_time` int(11) NOT NULL,
+  `ip` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `make` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `create_time` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
@@ -1207,7 +1215,7 @@ CREATE TABLE `think_member_tixian`  (
   `make` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `status` int(11) NOT NULL DEFAULT 0 COMMENT '0  未处理\r\n1  已处理\r\n2  已撤回',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = COMPACT;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
 -- Records of think_member_tixian
@@ -1245,7 +1253,7 @@ CREATE TABLE `think_orderattach`  (
   `attachid` int(11) NOT NULL DEFAULT 0,
   `text` varchar(185) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '附加内容',
   PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `order`(`orderno`, `attachid`, `text`) USING BTREE
+  UNIQUE INDEX `order`(`orderno`(100), `attachid`, `text`(90)) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
@@ -1261,7 +1269,7 @@ CREATE TABLE `think_pay_give`  (
   `paymoney` decimal(10, 2) NOT NULL DEFAULT 0.00 COMMENT '充值金额大于等于XXX',
   `paytype` int(11) NOT NULL DEFAULT 0 COMMENT '0 赠送 \r\n1 按比例',
   `givemoney` decimal(10, 0) NOT NULL DEFAULT 0 COMMENT '赠送多少',
-  `create_time` int(11) NOT NULL,
+  `create_time` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `paymoney`(`paymoney`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
@@ -1276,18 +1284,18 @@ CREATE TABLE `think_pay_give`  (
 DROP TABLE IF EXISTS `think_pay_order`;
 CREATE TABLE `think_pay_order`  (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `close_date` bigint(20) NOT NULL,
-  `create_date` bigint(20) NOT NULL,
-  `is_auto` int(11) NOT NULL,
+  `close_date` bigint(20) NOT NULL DEFAULT 0,
+  `create_date` bigint(20) NOT NULL DEFAULT 0,
+  `is_auto` int(11) NOT NULL DEFAULT 0,
   `order_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
   `param` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
-  `pay_date` bigint(20) NOT NULL,
+  `pay_date` bigint(20) NOT NULL DEFAULT 0,
   `pay_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
   `pay_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
-  `price` double NOT NULL,
-  `really_price` double NOT NULL,
-  `state` int(11) NOT NULL,
-  `type` int(11) NOT NULL,
+  `price` double NOT NULL DEFAULT 0,
+  `really_price` double NOT NULL DEFAULT 0,
+  `state` int(11) NOT NULL DEFAULT 0,
+  `type` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
@@ -1302,8 +1310,8 @@ DROP TABLE IF EXISTS `think_pay_qrcode`;
 CREATE TABLE `think_pay_qrcode`  (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `pay_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
-  `price` double NOT NULL,
-  `type` int(11) NOT NULL,
+  `price` double NOT NULL DEFAULT 0,
+  `type` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = MyISAM AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
@@ -1427,9 +1435,9 @@ CREATE TABLE `think_tgmoney_log`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `think_tmp_price`;
 CREATE TABLE `think_tmp_price`  (
-  `price` varchar(250) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `oid` varchar(250) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `create_date` bigint(20) NOT NULL,
+  `price` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `oid` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `create_date` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`price`) USING BTREE
 ) ENGINE = MyISAM CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
@@ -1461,11 +1469,11 @@ CREATE TABLE `think_user`  (
 -- ----------------------------
 DROP TABLE IF EXISTS `think_tmp_uprice`;
 CREATE TABLE `think_tmp_uprice`  (
-	  `price` varchar(250) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-	  `oid` varchar(250) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-	  `create_date` bigint(20) NOT NULL,
+	  `price` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+	  `oid` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+	  `create_date` bigint(20) NOT NULL DEFAULT 0,
 	  PRIMARY KEY (`price`) USING BTREE
-	) ENGINE = MyISAM CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = DYNAMIC;
+	) ENGINE = MyISAM CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of think_tmp_uprice
@@ -1477,21 +1485,21 @@ CREATE TABLE `think_tmp_uprice`  (
 DROP TABLE IF EXISTS `think_usdt_order`;
 CREATE TABLE `think_usdt_order`  (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `close_date` bigint(20) NOT NULL,
-  `create_date` bigint(20) NOT NULL,
-  `timeout` bigint(20) NOT NULL,
+  `close_date` bigint(20) NOT NULL DEFAULT 0,
+  `create_date` bigint(20) NOT NULL DEFAULT 0,
+  `timeout` bigint(20) NOT NULL DEFAULT 0,
   `order_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
   `trade_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
-  `pay_date` bigint(20) NOT NULL,
+  `pay_date` bigint(20) NOT NULL DEFAULT 0,
   `pid` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
   `pay_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
   `pay_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL,
-  `price` double NOT NULL,
-  `really_price` double NOT NULL,
-  `state` int(11) NOT NULL,
+  `price` double NOT NULL DEFAULT 0,
+  `really_price` double NOT NULL DEFAULT 0,
+  `state` int(11) NOT NULL DEFAULT 0,
   `type` int(11) NOT NULL DEFAULT '1',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = MyISAM CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = DYNAMIC;
+) ENGINE = MyISAM CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of think_usdt_order

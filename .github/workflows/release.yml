@@ -1,0 +1,90 @@
+# 仅手动触发：打包 zip → GitHub Release →（可选）Gitee Release
+# Actions → Release → Run workflow；版本默认读根目录 version（可填覆盖，须一致）
+# 与后台 Upgrade.php 对齐：根目录 version / CHANGELOG.md / upgrade/sql
+# Gitee Go 对等流水线见：.gitee/workflows/release.yml（release@gitee 插件，同样仅手动）
+# Secrets（可选双端）：仓库 Settings → Secrets → GITEE_TOKEN
+# 可选：GITEE_OWNER（默认 lailiyun）、GITEE_REPO（默认 bole-faka-tp5）
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（空则读根目录 version；勿带 v 前缀）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE_VER="$(tr -d ' \t\r\n' < version)"
+          INPUT="${{ github.event.inputs.version }}"
+          if [[ -n "${INPUT}" ]]; then
+            VER="${INPUT#v}"
+          else
+            VER="${FILE_VER}"
+          fi
+          TAG="v${VER}"
+          if [[ -z "${VER}" || ! "${VER}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "非法版本: ${VER}" >&2
+            exit 1
+          fi
+          if [[ "${VER}" != "${FILE_VER}" ]]; then
+            echo "输入版本 ${VER} 与根目录 version=${FILE_VER} 不一致（Upgrade 检查更新比 version 文件）" >&2
+            exit 1
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved ${TAG} / version=${VER}"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pack zip
+        run: python .github/scripts/pack_release.py --repo . --out dist --version "${{ steps.ver.outputs.version }}" --alias
+
+      - name: Prepare release notes
+        run: >
+          python .github/scripts/prepare_release_meta.py
+          --repo .
+          --out dist
+          --version "${{ steps.ver.outputs.version }}"
+          --tag-ref "${{ steps.ver.outputs.tag }}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.version }}
+          body_path: dist/release-notes.md
+          files: dist/bole-faka-tp5-${{ steps.ver.outputs.version }}.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Gitee Release
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: ${{ secrets.GITEE_OWNER }}
+          GITEE_REPO: ${{ secrets.GITEE_REPO }}
+          RELEASE_VERSION: ${{ steps.ver.outputs.version }}
+          RELEASE_ZIP: dist/bole-faka-tp5-${{ steps.ver.outputs.version }}.zip
+          RELEASE_SHA: ${{ github.sha }}
+        run: python .github/scripts/publish_gitee_release.py

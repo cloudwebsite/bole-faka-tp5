@@ -62,3 +62,6 @@ composer.phar
 *.tgz
 !assets/**/*.zip
 linux-amd64-BEpusdt.tar.gz
+
+dist/
+GITEE_PARAMS

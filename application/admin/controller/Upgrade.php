@@ -12,6 +12,15 @@ use think\Db;
  *
  * 配置：直接使用 data/git_update.php；Token 由后台弹窗写回同一文件
  * 文件更新完成后自动执行 upgrade/sql/*.sql（见 syncSql）
+ *
+ * 开发者发版（与本页检查更新对齐）：
+ * 1. 抬高根目录 version（唯一比版本依据）+ 写 CHANGELOG.md
+ * 2. 有库/菜单变更时加 upgrade/sql/YYYYMMDD_xxx.sql（幂等）
+ * 3. 推 GitHub main 后，在 Actions / Gitee Go 手动跑发版流水线打 zip 并上传 Release
+ * 本机一键（抬版本等）：e:\加密专用\bole_auto_release.py
+ * 发版流水线（仅手动）：.github/workflows/release.yml / .gitee/workflows/release.yml
+ * 在线升级比根目录 version，拉仓库 archive/增量；Release 附件 zip 供手动完整包，不走本页下载。
+ * 说明：docs/git在线升级与SQL自动执行.md 、 docs/git推送/GitHub自动打包发版.md
  */
 class Upgrade extends Base
 {
@@ -264,6 +273,7 @@ class Upgrade extends Base
             'skip_prefixes' => [
                 'data/',
                 'runtime/',
+                'dist/',
                 'docs/',
                 '单文件安装/',
                 '.git/',
@@ -277,7 +287,7 @@ class Upgrade extends Base
             'ui' => [
                 'releases_url' => '',
                 'manual_url'   => '',
-                'manual_tip'   => '跨版本过多或更新失败时，请到 GitHub/Gitee 下载完整包手动覆盖；data/、conn.php、public/favicon.ico、application/config.php、application/admin.php 不会被在线更新覆盖。升级 SQL 在 upgrade/sql/，更新结束会自动执行。',
+                'manual_tip'   => '跨版本过多或更新失败时，请到 GitHub/Gitee「发行版」下载 bole-faka-tp5-*.zip（或 bole-faka-tp5-release.zip）手动覆盖；data/、conn.php、public/favicon.ico、application/config.php、application/admin.php 不会被在线更新覆盖。升级 SQL 在 upgrade/sql/，更新结束会自动执行。',
             ],
             'on_complete' => function () {
                 $wipe = function ($dir) use (&$wipe) {

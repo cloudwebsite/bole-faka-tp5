@@ -87,6 +87,7 @@
 </style>
 <script src="//www.layuicdn.com/layui-v2.4.5/layui.js?v=201811010202"></script>
 <script src="{:config('cdnpublic')}jquery/2.1.4/jquery.min.js"></script>
+{include file="public/csrf_ajax" /}
 <script>
     $.post("getMain",function (data) {
         $("#todayOrder").html(data.data.todayOrder);

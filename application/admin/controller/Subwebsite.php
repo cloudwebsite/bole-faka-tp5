@@ -221,9 +221,31 @@ class Subwebsite extends Base
             if($param['endtimetype']==0){
             	$endtime=$param['endtime'];
             }
-            Db::name('child_article')->insert(['memberid'=>$hasUser['id'],'title'=>'我是首页公告标题，可以修改','cate_id'=>1,'content'=>'我是首页公告内容，可以修改']);
-            Db::name('child_article')->insert(['memberid'=>$hasUser['id'],'title'=>'我是免责声明，可以修改','cate_id'=>3,'content'=>'我是免责声明，可以修改']);
-            
+            $now = time();
+            $ip = getIP();
+            Db::name('child_article')->insert([
+                'memberid' => $hasUser['id'],
+                'title' => '我是首页公告标题，可以修改',
+                'cate_id' => 1,
+                'content' => '我是首页公告内容，可以修改',
+                'writer' => '',
+                'ip' => $ip,
+                'create_time' => $now,
+                'update_time' => $now,
+                'status' => 1,
+            ]);
+            Db::name('child_article')->insert([
+                'memberid' => $hasUser['id'],
+                'title' => '我是免责声明，可以修改',
+                'cate_id' => 3,
+                'content' => '我是免责声明，可以修改',
+                'writer' => '',
+                'ip' => $ip,
+                'create_time' => $now,
+                'update_time' => $now,
+                'status' => 1,
+            ]);
+
             $result=Db::name('fz_auth')->insert(['memberid'=>$hasUser['id'],
             									'starttime'=>time(),
             									'endtime'=>$endtime,

@@ -3,6 +3,7 @@
  * 发卡安装程序
  *
  * 安装完成后建议删除此文件
+ * 数据库兼容：MySQL 5.5.3+ ~ 8.x / MariaDB 10.x（含 10.6.28）
  * @author Mr zhang
  */
 // 定义目录分隔符
@@ -14,9 +15,7 @@ define('ROOT_PATH', __DIR__ . '/../');
 define('APP_PATH', ROOT_PATH . 'public' . DS);
 
 // 安装包目录
-define('INSTALL_PATH', ROOT_PATH . 'data' . DS );
-
-
+define('INSTALL_PATH', ROOT_PATH . 'data' . DS);
 
 
 // 判断文件或目录是否有写的权限
@@ -33,6 +32,183 @@ function is_really_writable($file)
 
     fclose($fp);
     return TRUE;
+}
+
+/**
+ * 解析库版本号前缀，如 10.6.28-MariaDB / 8.0.36-log → 10.6.28 / 8.0.36
+ */
+function install_parse_db_version($version)
+{
+    if (preg_match('/(\d+\.\d+\.\d+)/', (string) $version, $m)) {
+        return $m[1];
+    }
+    return '0.0.0';
+}
+
+/**
+ * 是否满足本程序最低库版本（utf8mb4）
+ */
+function install_db_version_ok($version)
+{
+    $ver = install_parse_db_version($version);
+    $isMaria = stripos((string) $version, 'mariadb') !== false;
+    // MySQL 需 5.5.3+；MariaDB 5.5+ / 10.x 均可
+    $min = $isMaria ? '5.5.0' : '5.5.3';
+    return version_compare($ver, $min, '>=');
+}
+
+/**
+ * 按分号拆分 SQL（忽略字符串/注释中的 ;），与升级器逻辑一致
+ * @return string[]
+ */
+function install_split_sql($sql)
+{
+    $sql = str_replace(array("\r\n", "\r"), "\n", (string) $sql);
+    $len = strlen($sql);
+    $out = array();
+    $buf = '';
+    $inSingle = false;
+    $inDouble = false;
+    $inBacktick = false;
+    $inLineComment = false;
+    $inBlockComment = false;
+
+    for ($i = 0; $i < $len; $i++) {
+        $ch = $sql[$i];
+        $next = ($i + 1 < $len) ? $sql[$i + 1] : '';
+
+        if ($inLineComment) {
+            $buf .= $ch;
+            if ($ch === "\n") {
+                $inLineComment = false;
+            }
+            continue;
+        }
+        if ($inBlockComment) {
+            $buf .= $ch;
+            if ($ch === '*' && $next === '/') {
+                $buf .= $next;
+                $i++;
+                $inBlockComment = false;
+            }
+            continue;
+        }
+
+        if (!$inSingle && !$inDouble && !$inBacktick) {
+            if ($ch === '-' && $next === '-') {
+                $buf .= $ch . $next;
+                $i++;
+                $inLineComment = true;
+                continue;
+            }
+            if ($ch === '#') {
+                $buf .= $ch;
+                $inLineComment = true;
+                continue;
+            }
+            if ($ch === '/' && $next === '*') {
+                $buf .= $ch . $next;
+                $i++;
+                $inBlockComment = true;
+                continue;
+            }
+        }
+
+        if ($ch === "'" && !$inDouble && !$inBacktick) {
+            if ($inSingle && $next === "'") {
+                $buf .= "''";
+                $i++;
+                continue;
+            }
+            $inSingle = !$inSingle;
+            $buf .= $ch;
+            continue;
+        }
+        if ($ch === '"' && !$inSingle && !$inBacktick) {
+            if ($inDouble && $next === '"') {
+                $buf .= '""';
+                $i++;
+                continue;
+            }
+            $inDouble = !$inDouble;
+            $buf .= $ch;
+            continue;
+        }
+        if ($ch === '`' && !$inSingle && !$inDouble) {
+            $inBacktick = !$inBacktick;
+            $buf .= $ch;
+            continue;
+        }
+
+        if ($ch === ';' && !$inSingle && !$inDouble && !$inBacktick) {
+            $stmt = install_strip_sql_comments($buf);
+            if ($stmt !== '') {
+                $out[] = $stmt;
+            }
+            $buf = '';
+            continue;
+        }
+
+        $buf .= $ch;
+    }
+
+    $stmt = install_strip_sql_comments($buf);
+    if ($stmt !== '') {
+        $out[] = $stmt;
+    }
+    return $out;
+}
+
+/**
+ * 去掉仅注释/空行，保留可执行语句
+ */
+function install_strip_sql_comments($sql)
+{
+    $lines = preg_split('/\n/', (string) $sql);
+    $keep = array();
+    $inBlock = false;
+    foreach ($lines as $line) {
+        $trim = trim($line);
+        if ($inBlock) {
+            if (strpos($line, '*/') !== false) {
+                $inBlock = false;
+            }
+            continue;
+        }
+        if ($trim === '' || strpos($trim, '--') === 0 || strpos($trim, '#') === 0) {
+            continue;
+        }
+        if (strpos($trim, '/*') === 0) {
+            if (strpos($trim, '*/') === false) {
+                $inBlock = true;
+            }
+            continue;
+        }
+        $keep[] = $line;
+    }
+    return trim(implode("\n", $keep));
+}
+
+/**
+ * 逐条执行安装 SQL，并给出可读错误
+ */
+function install_import_sql(PDO $pdo, $sql)
+{
+    $statements = install_split_sql($sql);
+    if (!$statements) {
+        throw new Exception('fxfk.sql 中没有可执行语句');
+    }
+    foreach ($statements as $idx => $stmt) {
+        try {
+            $pdo->exec($stmt);
+        } catch (PDOException $e) {
+            $preview = substr(preg_replace('/\s+/', ' ', $stmt), 0, 120);
+            throw new Exception(
+                '导入 SQL 失败（第 ' . ($idx + 1) . '/' . count($statements) . ' 条）：'
+                . $e->getMessage() . ' | SQL: ' . $preview
+            );
+        }
+    }
 }
 
 $sitename = "分销版系统";
@@ -110,22 +286,59 @@ if (!$errInfo && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD']
     }
     try
     {
+        // 库名仅允许字母数字下划线，避免注入与非法标识符
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $mysqlDatabase)) {
+            throw new Exception('数据库名只能包含字母、数字、下划线');
+        }
+
         //检测能否读取安装文件
         $sql = @file_get_contents(INSTALL_PATH . 'fxfk.sql');
         if (!$sql)
         {
             throw new Exception("无法读取/data/fxfk.sql文件，请检查是否有读权限");
         }
-        $pdo = new PDO("mysql:host={$mysqlHostname};port={$mysqlHostport}", $mysqlUsername, $mysqlPassword, array(
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4"
-        ));
 
-        $pdo->query("CREATE DATABASE IF NOT EXISTS `{$mysqlDatabase}` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;");
+        // 先连实例（不选库），兼容 MySQL / MariaDB
+        $pdo = new PDO(
+            "mysql:host={$mysqlHostname};port={$mysqlHostport}",
+            $mysqlUsername,
+            $mysqlPassword,
+            array(
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4",
+            )
+        );
 
-        $pdo->query("USE `{$mysqlDatabase}`");
+        $verRow = $pdo->query('SELECT VERSION()')->fetch(PDO::FETCH_NUM);
+        $dbVersion = $verRow ? $verRow[0] : '';
+        if (!install_db_version_ok($dbVersion)) {
+            throw new Exception(
+                '当前数据库版本过低（' . $dbVersion . '）。'
+                . '需要 MySQL 5.5.3+ ~ 8.x，或 MariaDB 5.5+ / 10.x（如 10.6.28）'
+            );
+        }
 
-        $pdo->exec($sql);
+        // utf8mb4 探测（5.5.3+ / MariaDB 对应版本应具备）
+        $cs = $pdo->query("SHOW CHARACTER SET LIKE 'utf8mb4'")->fetch(PDO::FETCH_ASSOC);
+        if (!$cs) {
+            throw new Exception('当前数据库不支持 utf8mb4，请升级 MySQL/MariaDB 后再安装');
+        }
+
+        $pdo->exec(
+            "CREATE DATABASE IF NOT EXISTS `{$mysqlDatabase}` "
+            . "CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
+        );
+        $pdo->exec("USE `{$mysqlDatabase}`");
+
+        // 导入期放宽 sql_mode，避开严格模式 / 零日期等差异
+        $pdo->exec("SET NAMES utf8mb4");
+        $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
+        $pdo->exec("SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO'");
+
+        // 逐条执行，兼容不允许多语句的 PDO / 部分云库
+        install_import_sql($pdo, $sql);
+
+        $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
 
         $conphp = "<?php
 					error_reporting(0);
@@ -151,23 +364,28 @@ if (!$errInfo && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD']
         {
             throw new Exception("无法写入安装锁定到/data/install.lock文件，请检查是否有写权限");
         }
-        date_default_timezone_set ("Asia/Chongqing");
-        $newPassword = md5(md5($adminPassword).'JUD6FCtZsqrmVXc2apev4TRn3O8gAhxbSlH9wfPN'); 
-		$token = md5(mt_rand());		
-        $ctime = date('Y-m-d',time());
-        $siteurl = $_SERVER['SERVER_NAME'];
-        $pdo->query("UPDATE think_admin SET username = '{$adminUsername}' ,password = '{$newPassword}' ,token = '{$token}' WHERE id = 1");      
-        $pdo->query("UPDATE think_config SET value = '{$siteurl}' WHERE id = 35");   
-        $pdo->query("UPDATE think_config SET value = '{$siteurl}' WHERE id = 97");
-        $pdo->query("UPDATE think_config SET value = '//cdn.staticfile.net/' WHERE name = 'cdnpublic'");
-		$pdo->query("UPDATE think_config SET value = '{$token}' WHERE name = 'token'");
+        date_default_timezone_set("Asia/Chongqing");
+        $newPassword = md5(md5($adminPassword) . 'JUD6FCtZsqrmVXc2apev4TRn3O8gAhxbSlH9wfPN');
+        $token = md5(mt_rand());
+        $siteurl = isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : '';
+        // 绑定参数，避免特殊域名/字符打断 SQL（MySQL 与 MariaDB 均支持）
+        $stmt = $pdo->prepare('UPDATE `think_admin` SET `username` = ?, `password` = ?, `token` = ? WHERE `id` = 1');
+        $stmt->execute(array($adminUsername, $newPassword, $token));
+        $stmt = $pdo->prepare('UPDATE `think_config` SET `value` = ? WHERE `id` = 35');
+        $stmt->execute(array($siteurl));
+        $stmt = $pdo->prepare('UPDATE `think_config` SET `value` = ? WHERE `id` = 97');
+        $stmt->execute(array($siteurl));
+        $stmt = $pdo->prepare("UPDATE `think_config` SET `value` = '//cdn.staticfile.net/' WHERE `name` = 'cdnpublic'");
+        $stmt->execute();
+        $stmt = $pdo->prepare("UPDATE `think_config` SET `value` = ? WHERE `name` = 'token'");
+        $stmt->execute(array($token));
         echo "success";
     }
-    catch (Exception $e)
+    catch (PDOException $e)
     {
         $err = $e->getMessage();
     }
-    catch (PDOException $e)
+    catch (Exception $e)
     {
         $err = $e->getMessage();
     }
@@ -320,25 +538,28 @@ if (!$errInfo && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD']
 
             <div class="form-group">
                 <div class="form-field">
-                    <label>MySQL 数据库地址</label>
-                    <input name="mysqlHost" value="localhost" required="">
+                    <label>数据库地址</label>
+                    <input name="mysqlHost" value="localhost" required="" placeholder="MySQL / MariaDB，可写 host:port">
                 </div>
 
                 <div class="form-field">
-                    <label>MySQL 数据库名</label>
+                    <label>数据库名</label>
                     <input name="mysqlDatabase" value="blfaka" required="">
                 </div>
 
                 <div class="form-field">
-                    <label>MySQL 用户名</label>
+                    <label>数据库用户名</label>
                     <input name="mysqlUsername" value="blfaka" required="">
                 </div>
 
                 <div class="form-field">
-                    <label>MySQL 密码</label>
+                    <label>数据库密码</label>
                     <input type="password" name="mysqlPassword">
                 </div>
             </div>
+            <p style="font-size:13px;opacity:.75;margin-top:-8px;margin-bottom:24px;">
+                兼容 MySQL 5.5.3+～8.x / MariaDB 10.x（含 10.6.28），需支持 utf8mb4
+            </p>
 
             <div class="form-group">
                 <div class="form-field">
